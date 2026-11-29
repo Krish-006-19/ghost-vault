@@ -1,6 +1,7 @@
 name: Build Ghost Vault LAN helper
 
 on:
+  pull_request:
   push:
     tags:
       - "v*"
