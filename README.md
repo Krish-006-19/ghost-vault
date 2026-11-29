@@ -91,24 +91,34 @@ Compose creates and reuses the `ghost-vault-data` named volume automatically. Us
 
 ## Connect a phone or another PC
 
-1. Keep the phone and host PC on the same Wi-Fi network. Do not use a guest Wi-Fi network with client isolation enabled.
-2. Find the host PC's Wi-Fi IPv4 address:
-   - **Windows:** run `ipconfig` and read **IPv4 Address** under the Wi-Fi adapter.
-   - **macOS:** System Settings → Wi-Fi → Details → IP address.
-   - **Linux:** run `hostname -I` and choose the address on the home network.
-3. In the host Control Panel, enter that address in **Host PC Wi-Fi address**, then click **Create phone connection QR**.
-4. Scan the QR code with the phone camera. The Vault page opens, pre-fills the access code and submits it automatically. If automatic submission does not start, enter the current code and tap **Connect to vault**.
-5. After successful login, the PIN disappears from the address bar. The phone can browse, upload, preview, download and share files. The app uses an HttpOnly cookie where supported and a tab-scoped signed token as a fallback for mobile browsers that block cookies on local IP addresses.
+1. Open `http://localhost:6061` on the host computer.
+2. Keep the host and family devices on the same private Wi-Fi/LAN.
+3. Click **Turn on Vault**. Ghost Vault displays the host LAN address and generates the QR code automatically when an address is available.
+4. Scan the QR code with the phone camera. It opens the Vault on TCP port 6060 and includes the current session access code.
+5. If the displayed address belongs to the wrong adapter, edit the address in the control panel and click **Refresh connection QR**.
 
-You can also open `http://HOST-PC-WIFI-IP:6060` manually and enter the 8-digit code shown in the host Control Panel.
+### Docker deployments: host LAN helper
 
-### If the mobile PIN is rejected
+A container sees its own Docker network interfaces, not the host computer's Wi-Fi/Ethernet address. For Docker Desktop on Windows/macOS or Docker Engine on Linux, run the small host-side helper on the same computer that runs Docker. It detects the host's active private IPv4 address and sends it to the local-only control panel through `127.0.0.1:6061`.
 
-- Use the **current** 8-digit code visible in the host Control Panel while the Vault is running. It rotates each time the Vault is turned on.
-- Use the same LAN address and port shown by the QR flow, normally `http://HOST-PC-WIFI-IP:6060`. Do not use the host-only Control Panel port `6061` on the phone.
-- Keep the phone and PC on the same private Wi-Fi, not a guest network. Allow inbound TCP port `6060` in the host firewall.
-- The QR link should prefill and automatically submit the code. If it does not, type the current code manually. The dashboard supports a signed tab token if the browser does not retain the HttpOnly cookie. If login still fails, read the exact message below the PIN field; an invalid/expired code, rate limit, origin mismatch and unavailable session storage have different messages.
-- An “incorrect code” message means the code is stale or mistyped. A “too many attempts” message means wait one minute and use the current code.
+Download the matching helper binary from the GitHub Release assets:
+
+| Host OS | x64 | ARM64 |
+|---|---|---|
+| Windows | `ghost-vault-lan-windows-amd64.exe` | `ghost-vault-lan-windows-arm64.exe` |
+| macOS | `ghost-vault-lan-darwin-amd64` | `ghost-vault-lan-darwin-arm64` |
+| Linux | `ghost-vault-lan-linux-amd64` | `ghost-vault-lan-linux-arm64` |
+
+Run the matching binary on the Docker host and keep it running while you use Ghost Vault. It re-checks the host address every 30 seconds, so it also follows ordinary Wi-Fi/Ethernet address changes. The helper requires no administrator/root privileges, opens no listening port, does not proxy Vault traffic, and does not change firewall settings. Use `--once` to register the address once or `--interval 60s` to change the polling interval.
+
+For a native (non-Docker) installation, the controller detects private IPv4 addresses directly; the helper is not needed.
+
+### If another device cannot connect
+
+- The phone and host must be on the same private LAN. Guest Wi-Fi or router/AP client isolation can block device-to-device traffic.
+- Allow inbound TCP port 6060 for Docker Desktop/Ghost Vault on the host's **Private** network profile. The Control Panel port 6061 must remain host-only.
+- On Linux, Docker configures firewall rules for published ports. UFW may not behave as expected with Docker-published ports; review the active Docker firewall backend rather than assuming a generic UFW rule is sufficient.
+- QR generation only proves that Ghost Vault has an address to advertise. It does not prove that the host firewall or router permits another device to reach that address.
 
 ## Turn off the Vault
 
@@ -165,7 +175,7 @@ To update an existing `docker run` deployment, pull the new image, stop and remo
 
 If port 6060 is already in use, map another host port (for example `-p 6062:6060`) and also set `-e VAULT_PUBLIC_PORT=6062`; the QR code and guest-share links will then use that external port. If you change the control panel host port, update its mapping accordingly.
 
-Allow the Vault TCP port through the host firewall only on your trusted private/home network. Do not expose it to the public internet. The Control Panel port must remain bound to `127.0.0.1`.
+Allow the Vault TCP port 6060 through the host firewall only on your trusted private/home network. Do not expose it to the public internet. The Control Panel port must remain bound to `127.0.0.1`. The LAN helper only detects and registers the host address; it does not change firewall policy.
 
 ## Build and publish to Docker Hub
 
@@ -214,3 +224,8 @@ See [SECURITY.md](SECURITY.md) for the threat model and [UPGRADE_NOTES.md](UPGRA
 ### Mobile PIN troubleshooting
 
 If the mobile browser remains on “Connecting…”, the login request now times out after 12 seconds with a network-specific message. While testing, keep the host Control Panel open and inspect its Activity Log: `[ACCESS] Browser PIN request received` means the request reached the Vault process; `accepted` means the PIN was correct and a browser session was issued. If neither appears, verify the phone and host are on the same Wi-Fi, open the host's LAN address on TCP port 6060, and allow inbound TCP 6060 in the host firewall.
+
+
+## LAN helper development
+
+The cross-platform helper source and tests are in `lan-agent/`. Run `go test ./...` from that directory. The `.github/workflows/lan-agent.yml` workflow builds Windows, macOS and Linux binaries for amd64 and arm64 and attaches them to tagged GitHub Releases.

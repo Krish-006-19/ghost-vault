@@ -1,5 +1,11 @@
 const $ = (id) => document.getElementById(id);
-const state = { running: false, accessCode: null };
+const state = {
+  running: false,
+  accessCode: null,
+  qrKey: "",
+  manualAddress: false,
+  qrBusy: false,
+};
 let toastTimer;
 
 function toast(message, isError = false) {
@@ -24,23 +30,13 @@ function render(data) {
   const stopping = vault.state === "stopping";
   state.running = running;
   state.accessCode = vault.accessCode;
-const publicPortLabel = $("public-port-label");
-const footerVaultPort = $("footer-vault-port");
 
-if (publicPortLabel) {
-  publicPortLabel.textContent = `:${vault.publicPort || vault.port}`;
-}
-
-if (footerVaultPort) {
-  footerVaultPort.textContent = `:${vault.publicPort || vault.port}`;
-}
-
-  const label = starting ? "Starting vault…" : stopping ? "Stopping vault…" : running ? "Vault is on" : "Vault is off";
-  $("state-label").textContent = label;
+  $("public-port-label").textContent = `:${vault.publicPort || vault.port}`;
+  $("footer-vault-port").textContent = `:${vault.publicPort || vault.port}`;
+  $("state-label").textContent = starting ? "Starting vault…" : stopping ? "Stopping vault…" : running ? "Vault is on" : "Vault is off";
   $("state-detail").textContent = running
     ? `Your household dashboard is listening on port ${vault.publicPort || vault.port}.`
-    : starting || stopping
-      ? "The host is preparing the service. Keep this page open."
+    : starting || stopping ? "The host is preparing the service. Keep this page open."
       : "Your files remain safely stored. Start the vault when you need access.";
   $("state-dot").className = `state-dot ${running ? "running" : starting || stopping ? "" : "stopped"}`;
   $("state-badge").textContent = starting ? "Starting" : stopping ? "Stopping" : running ? "Running" : "Stopped";
@@ -49,15 +45,24 @@ if (footerVaultPort) {
   $("stop-button").disabled = !running || stopping;
   $("open-button").hidden = !running;
   $("open-button").href = running && vault.accessCode
-    ? `${vault.localUrl}/?access_code=${encodeURIComponent(vault.accessCode)}`
-    : "#";
+    ? `${vault.localUrl}/?access_code=${encodeURIComponent(vault.accessCode)}` : "#";
   $("connect-card").hidden = !running;
   $("access-code").textContent = running && vault.accessCode ? vault.accessCode : "••••••••";
-  const hostIpInput = $("host-ip");
 
-if (hostIpInput && data.network?.publicAddress && !hostIpInput.value) {
-  hostIpInput.value = data.network.publicAddress;
-}
+  const network = data.network || {};
+  const suggested = network.publicAddress || (network.suggestedAddresses || [])[0] || "";
+  const hostIpInput = $("host-ip");
+  if (!state.manualAddress && suggested && hostIpInput.value !== suggested) {
+    hostIpInput.value = suggested;
+  }
+  $("network-status").textContent = suggested
+    ? (network.requiresHostHelper
+      ? "Host address registered by the LAN helper."
+      : `Detected host LAN address: ${suggested}`)
+    : network.requiresHostHelper
+      ? "Run the Ghost Vault LAN helper on this computer to detect its Wi-Fi/Ethernet address automatically."
+      : "No LAN IPv4 address detected. Connect to Wi-Fi/Ethernet or enter the host address manually.";
+
   $("saved-badge").textContent = data.storage.initialized ? "Existing vault data found" : "Ready for first use";
   $("action-note").textContent = running
     ? "The host control panel stays open. Turn off the Vault here when finished."
@@ -65,16 +70,64 @@ if (hostIpInput && data.network?.publicAddress && !hostIpInput.value) {
   $("activity-log").textContent = (data.logs || []).join("\n") || "No activity yet.";
   const log = $("activity-log");
   log.scrollTop = log.scrollHeight;
+
+  if (!running) {
+    state.qrKey = "";
+    $("qr-image").hidden = true;
+    $("qr-link").hidden = true;
+    $("qr-placeholder").hidden = false;
+  } else if (hostIpInput.value.trim()) {
+    const key = `${hostIpInput.value.trim()}|${vault.accessCode}`;
+    if (key !== state.qrKey && !state.qrBusy) void generateQr(false);
+  }
+}
+
+async function generateQr(showToast = true) {
+  const address = $("host-ip").value.trim();
+  if (!state.running || !state.accessCode) {
+    if (showToast) toast("Turn on the Vault first.", true);
+    return;
+  }
+  if (!address) {
+    if (showToast) toast("No host LAN address detected. Start the LAN helper or enter the address.", true);
+    return;
+  }
+  if (state.qrBusy) return;
+  state.qrBusy = true;
+  $("qr-button").disabled = true;
+  try {
+    await request("/api/control/network-address", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address }),
+    });
+    const data = await request(`/api/control/qr?address=${encodeURIComponent(address)}`);
+    $("qr-image").src = data.dataUrl;
+    $("qr-image").hidden = false;
+    $("qr-placeholder").hidden = true;
+    $("qr-link").href = data.url;
+    $("qr-link").textContent = data.url;
+    $("qr-link").hidden = false;
+    state.qrKey = `${address}|${state.accessCode}`;
+    if (showToast) toast("Connection QR code refreshed.");
+  } catch (error) {
+    $("network-status").textContent = error.message;
+    if (showToast) toast(error.message, true);
+  } finally {
+    state.qrBusy = false;
+    $("qr-button").disabled = false;
+  }
 }
 
 async function refresh() {
   try { render(await request("/api/control/status")); }
-  catch (error) { $("state-detail").textContent = error.message; toast(error.message, true); }
+  catch (error) {
+    $("state-detail").textContent = error.message;
+    toast(error.message, true);
+  }
 }
 
 $("start-button").addEventListener("click", async () => {
-  // Reserve a tab synchronously in the click gesture so popup blockers do not
-  // suppress it while the container starts the Vault process.
   window.vaultDashboardTab = window.open("about:blank", "_blank");
   $("start-button").disabled = true;
   $("state-label").textContent = "Starting vault…";
@@ -91,7 +144,9 @@ $("start-button").addEventListener("click", async () => {
   } catch (error) {
     if (window.vaultDashboardTab && !window.vaultDashboardTab.closed) window.vaultDashboardTab.close();
     toast(error.message, true);
-  } finally { await refresh(); }
+  } finally {
+    await refresh();
+  }
 });
 
 $("stop-button").addEventListener("click", async () => {
@@ -100,35 +155,31 @@ $("stop-button").addEventListener("click", async () => {
   try {
     render(await request("/api/control/stop", { method: "POST" }));
     toast("Vault stopped. Your files are still saved.");
-  } catch (error) { toast(error.message, true); }
-  finally { await refresh(); }
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    await refresh();
+  }
 });
 
 $("copy-code").addEventListener("click", async () => {
   if (!state.accessCode) return toast("Turn on the Vault first.", true);
-  try { await navigator.clipboard.writeText(state.accessCode); toast("Access code copied."); }
-  catch { toast(`Access code: ${state.accessCode}`); }
+  try {
+    await navigator.clipboard.writeText(state.accessCode);
+    toast("Access code copied.");
+  } catch {
+    toast(`Access code: ${state.accessCode}`);
+  }
 });
 
-// $("qr-button").addEventListener("click", async () => {
-//   const address = $("host-ip").value.trim();
-//   try {
-//     await request("/api/control/network-address", {
-//       method: "POST",
-//       headers: { "Content-Type": "application/json" },
-//       body: JSON.stringify({ address }),
-//     });
-//     const data = await request(`/api/control/qr?address=${encodeURIComponent(address)}`);
-//     $("qr-image").src = data.dataUrl;
-//     $("qr-image").hidden = false;
-//     $("qr-placeholder").hidden = true;
-//     $("qr-link").href = data.url;
-//     $("qr-link").textContent = data.url;
-//     $("qr-link").hidden = false;
-//     toast("QR code ready. Scan it using your phone camera.");
-//   } catch (error) { toast(error.message, true); }
-// });
-
+$("qr-button").addEventListener("click", () => generateQr(true));
+$("host-ip").addEventListener("input", () => {
+  state.manualAddress = true;
+  state.qrKey = "";
+});
+$("host-ip").addEventListener("change", () => {
+  if (state.running) void generateQr(false);
+});
 $("refresh-button").addEventListener("click", refresh);
-refresh();
-setInterval(refresh, 2500);
+void refresh();
+setInterval(() => { void refresh(); }, 5000);

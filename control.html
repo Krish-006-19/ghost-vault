@@ -13,13 +13,11 @@
       <a class="brand" href="/"><span class="brand-mark">G</span><span>GHOST VAULT <small>HOST CONTROL</small></span></a>
       <span class="host-pill"><i></i> THIS COMPUTER IS THE HOST</span>
     </header>
-
     <section class="hero">
       <p class="eyebrow">YOUR PRIVATE HOUSEHOLD STORAGE</p>
       <h1>Your files.<br /><em>Your devices.</em><br />Your control.</h1>
       <p class="intro">This computer hosts your family's vault. Turn it on when you need it, turn it off when you're done. Your stored files stay on disk either way.</p>
     </section>
-
     <section class="control-card">
       <div class="state-row">
         <div><span class="eyebrow">VAULT SERVICE</span><div class="state-line"><span class="state-dot" id="state-dot"></span><strong id="state-label">Checking status…</strong></div><p id="state-detail">Connecting to the host controller.</p></div>
@@ -32,32 +30,33 @@
       </div>
       <p class="action-note" id="action-note">The control panel stays available while the Vault is off. Closing the dashboard tab does not stop the service; use Turn off Vault to disconnect every client.</p>
     </section>
-
     <section class="connect-card" id="connect-card" hidden>
-      <!-- <div class="section-heading"><div><p class="eyebrow">CONNECT YOUR PHONE OR LAPTOP</p><h2>Open your vault on another device</h2></div><span class="step-number">01</span></div>
-      <p class="body-copy">Keep the host PC and your phone on the same Wi-Fi. Find the host PC's IPv4 address, enter it below, then scan the QR code with your phone camera.</p> -->
+      <div class="section-heading"><div><p class="eyebrow">CONNECT YOUR PHONE OR LAPTOP</p><h2>Open your vault on another device</h2></div><span class="step-number">01</span></div>
+      <p class="body-copy">Keep the host computer and your phone on the same private Wi-Fi. Scan this QR code to open the Vault dashboard and enter this session's access code automatically.</p>
       <div class="connect-grid">
         <div class="connect-form">
-          <!-- <label for="host-ip">Host PC Wi-Fi address</label> -->
-          <!-- <div class="ip-input"><span>http://</span><input id="host-ip" type="text" inputmode="decimal" placeholder="192.168.1.25" autocomplete="off" /><span id="public-port-label">:6060</span></div> -->
-          <!-- <button class="button button-secondary" id="qr-button">Create phone connection QR</button> -->
-          <p class="hint">Windows: run <code>ipconfig</code> and read IPv4 Address under Wi-Fi.<br />macOS: System Settings → Wi-Fi → Details.<br />Linux: run <code>hostname -I</code>.</p>
+          <label for="host-ip">Host computer's LAN address</label>
+          <div class="ip-input"><span>http://</span><input id="host-ip" type="text" inputmode="decimal" placeholder="Detecting host address…" autocomplete="off" /><span id="public-port-label">:6060</span></div>
+          <button class="button button-secondary" id="qr-button" type="button">Refresh connection QR</button>
+          <p class="hint" id="network-status">Detecting the host's LAN address…</p>
           <div class="access-code"><span class="eyebrow">VAULT SESSION ACCESS CODE</span><strong id="access-code">••••••••</strong><button id="copy-code" type="button">Copy code</button></div>
-          <p class="hint">New devices use this code to connect. It changes each time the Vault starts; browsers already connected stay authorised for up to seven days.</p>
+          <p class="hint">The code changes each time the Vault starts. Existing authorised browsers remain signed in for up to seven days.</p>
+          <p class="hint firewall-note">If another device cannot open the link, allow inbound TCP port 6060 on the host's private network. Guest Wi-Fi or router client isolation can block device-to-device traffic.</p>
         </div>
-        <!-- <div class="qr-panel"><div id="qr-placeholder"><span class="qr-icon">▦</span><strong>Your QR code appears here</strong><small>Start the Vault and enter the host PC's Wi-Fi address.</small></div><img id="qr-image" alt="QR code to open Ghost Vault on another device" hidden /><a id="qr-link" href="#" target="_blank" rel="noopener" hidden></a></div> -->
+        <div class="qr-panel">
+          <div id="qr-placeholder"><span class="qr-icon">▦</span><strong>Your QR code appears here</strong><small>Waiting for a host LAN address.</small></div>
+          <img id="qr-image" alt="QR code to open Ghost Vault on another device" hidden />
+          <a id="qr-link" href="#" target="_blank" rel="noopener" hidden></a>
+        </div>
       </div>
     </section>
-
     <section class="storage-card">
       <div class="storage-icon">▤</div><div class="storage-copy"><p class="eyebrow">PERSISTENT STORAGE</p><h2>Your files stay saved when the Vault is off.</h2><p>Ghost Vault stores its database and file contents in a Docker named volume. Turning off the Vault stops the service, not the storage. You can turn it back on and continue where you left off.</p></div><span class="saved-badge" id="saved-badge">Persistent volume</span>
     </section>
-
     <section class="activity-card">
       <div class="section-heading"><div><p class="eyebrow">HOST ACTIVITY</p><h2>Recent activity</h2></div><button id="refresh-button" class="text-button">Refresh</button></div>
       <pre id="activity-log">Waiting for host activity…</pre>
     </section>
-
     <footer><span>Ghost Vault · Local-first family storage</span><span>Control panel :6061 · Vault dashboard <span id="footer-vault-port">:6060</span></span></footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
