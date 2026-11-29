@@ -6,6 +6,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
+import { getNativeLanAddresses, isUsableIPv4 } from "./lan-network.ts";
 
 const APP_ROOT = path.resolve(process.env.GHOST_APP_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const DATA_DIR = path.resolve(process.env.GHOST_DATA_DIR || path.join(APP_ROOT, ".ghost-vault-data"));
@@ -111,7 +112,17 @@ function statusPayload() {
       path: DATA_DIR,
       initialized: fs.existsSync(path.join(DATA_DIR, "vault.db")),
     },
-    network: { publicAddress: readHostConfig().publicAddress },
+    network: (() => {
+      const configuredAddress = readHostConfig().publicAddress;
+      // A container only sees its Docker interface, not the host's Wi-Fi/Ethernet
+      // adapters. Docker deployments use the optional host-side LAN helper.
+      const suggestedAddresses = process.env.GHOST_DOCKERIZED === "1" ? [] : getNativeLanAddresses();
+      return {
+        publicAddress: configuredAddress || suggestedAddresses[0] || "",
+        suggestedAddresses,
+        requiresHostHelper: process.env.GHOST_DOCKERIZED === "1" && !configuredAddress,
+      };
+    })(),
     logs: logLines.slice(-40),
   };
 }
@@ -269,8 +280,8 @@ app.post("/api/control/stop", async (_req, res) => {
 
 app.post("/api/control/network-address", (req, res) => {
   const address = String(req.body?.address || "").trim();
-  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) || address.split(".").some(part => Number(part) > 255)) {
-    return res.status(400).json({ error: "Enter a valid IPv4 address, such as 192.168.1.25." });
+  if (!isUsableIPv4(address)) {
+    return res.status(400).json({ error: "Enter a valid, reachable IPv4 address for the host's LAN, such as 192.168.1.25." });
   }
   writeHostConfig(address);
   if (vaultProcess && vaultProcess.exitCode === null) {
@@ -286,8 +297,8 @@ app.post("/api/control/network-address", (req, res) => {
 
 app.get("/api/control/qr", async (req, res) => {
   const address = String(req.query.address || "").trim();
-  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) || address.split(".").some(part => Number(part) > 255)) {
-    return res.status(400).json({ error: "Enter the host PC's Wi-Fi IPv4 address." });
+  if (!isUsableIPv4(address)) {
+    return res.status(400).json({ error: "Enter a valid, reachable IPv4 address for the host's LAN." });
   }
   if (!vaultAccessCode || !(vaultProcess && vaultProcess.exitCode === null)) {
     return res.status(409).json({ error: "Turn on the Vault before creating a phone connection QR code." });

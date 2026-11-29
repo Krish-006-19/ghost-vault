@@ -17,11 +17,12 @@
     "test:docker": "tsx test/docker.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:integration": "tsx test/integration.ts",
-    "test": "npm run test:docker && npm run test:integration && npm run test:mobile-access",
+    "test": "npm run test:docker && npm run test:integration && npm run test:mobile-access && npm run test:lan-network",
     "verify:sqlite": "node scripts/verify-sqlite.cjs",
     "start:vault": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/index.ts",
     "control": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/supervisor.ts",
-    "test:mobile-access": "node --experimental-strip-types --disable-warning=ExperimentalWarning test/mobile-access.ts"
+    "test:mobile-access": "node --experimental-strip-types --disable-warning=ExperimentalWarning test/mobile-access.ts",
+    "test:lan-network": "node --experimental-strip-types --disable-warning=ExperimentalWarning test/lan-network.ts"
   },
   "dependencies": {
     "@types/better-sqlite3": "^9.6.0",
