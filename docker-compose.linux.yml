@@ -1,0 +1,25 @@
+services:
+  ghost-vault:
+    image: ${DOCKER_IMAGE:?Set DOCKER_IMAGE to your Docker Hub image, e.g. yourname/ghost-vault:latest}
+    container_name: ghost-vault
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      # Host-only control panel. Do not change this to 0.0.0.0.
+      - "127.0.0.1:${CONTROL_HOST_PORT:-6061}:6061/tcp"
+      # Vault dashboard: reachable by the host PC and trusted family devices on Wi-Fi.
+      - "${VAULT_HOST_PORT:-6060}:6060/tcp"
+    environment:
+      CONTROL_PORT: "6061"
+      VAULT_PORT: "6060"
+      VAULT_PUBLIC_PORT: ${VAULT_HOST_PORT:-6060}
+      GHOST_DATA_DIR: /app/data
+      GHOST_DOCKERIZED: "1"
+      VAULT_NAME: ${VAULT_NAME:-Household Vault}
+    volumes:
+      - ghost-vault-data:/app/data
+
+volumes:
+  ghost-vault-data:
+    name: ghost-vault-data

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.ghost-vault-data/
+.env
+*.log
+
+*.tsbuildinfo

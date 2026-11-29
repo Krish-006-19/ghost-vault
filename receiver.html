@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="theme-color" content="#06090e"/>
+  <title>Ghost Vault · Family LAN Share</title>
+  <link rel="stylesheet" href="/receiver.css"/>
+  <style>
+    .img-preview { max-width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">
+      <span class="mark">👻</span>
+      <span>GHOST VAULT</span>
+    </div>
+    <section class="hero">
+      <p class="eyebrow">PRIVATE HOUSEHOLD LAN SHARE</p>
+      <h1>Family media & files<br/><em>shared with you.</em></h1>
+      <p class="muted">Connected directly over your household Wi-Fi. No accounts, cloud servers, or apps required. Stream or download instantly.</p>
+    </section>
+    <section id="content" class="file-panel">
+      <p class="muted">Loading shared vault files…</p>
+    </section>
+    <footer>
+      Protected with 128-bit bearer secret · Local network direct transfer
+    </footer>
+  </main>
+  <script>
+    const token = location.pathname.split('/')[2];
+    const root = '/s/' + token;
+    const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : n < 1073741824 ? (n/1048576).toFixed(1) + ' MB' : (n/1073741824).toFixed(2) + ' GB';
+
+    fetch(root + '/files')
+      .then(r => {
+        if (!r.ok) throw Error('This share link is invalid or has expired.');
+        return r.json();
+      })
+      .then(data => {
+        const files = data.files || [];
+        const el = document.getElementById('content');
+        if (!files.length) {
+          el.innerHTML = '<p class="muted">No files are in this share yet.</p>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">VAULT SHARE: ${esc(data.shareName || 'All Files')}</span>
+              <h2>${files.length} item${files.length === 1 ? '' : 's'}</h2>
+            </div>
+            <span class="pill">LIVE LAN</span>
+          </div>
+          <div class="files">
+            ${files.map(f => {
+              const url = root + '/file/' + encodeURIComponent(f.id);
+              const isVideo = f.mime.startsWith('video/');
+              const isAudio = f.mime.startsWith('audio/');
+              const isImg = f.mime.startsWith('image/');
+              const icon = isImg ? '🖼️' : isVideo ? '🎬' : isAudio ? '🎵' : '📄';
+
+              return `
+                <article class="file">
+                  <div class="file-icon">${icon}</div>
+                  <div class="file-meta">
+                    <strong>${esc(f.name)}</strong>
+                    <small>${fmt(f.size)} · SHA-256: ${f.sha256.slice(0, 10)}…</small>
+                  </div>
+                  <a class="download" href="${url}?download=true" download="${esc(f.name)}">Download ↗</a>
+                </article>
+                ${isVideo ? `<video controls preload="metadata" src="${url}"></video>` : ''}
+                ${isAudio ? `<audio controls preload="metadata" src="${url}"></audio>` : ''}
+                ${isImg ? `<img class="img-preview" src="${url}" alt="${esc(f.name)}" loading="lazy"/>` : ''}
+              `;
+            }).join('')}
+          </div>
+        `;
+      })
+      .catch(e => {
+        document.getElementById('content').innerHTML = '<p class="error">' + e.message + '</p>';
+      });
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+  </script>
+</body>
+</html>

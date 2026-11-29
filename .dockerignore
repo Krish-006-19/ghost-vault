@@ -1,0 +1,12 @@
+node_modules
+.git
+.ghost-vault-data
+.test-ghost-vault-data
+dist
+.env
+.env.*
+!.env.example
+*.log
+*.zip
+coverage
+test
