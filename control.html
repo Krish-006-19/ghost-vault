@@ -32,12 +32,12 @@
     </section>
     <section class="connect-card" id="connect-card" hidden>
       <div class="section-heading"><div><p class="eyebrow">CONNECT YOUR PHONE OR LAPTOP</p><h2>Open your vault on another device</h2></div><span class="step-number">01</span></div>
-      <p class="body-copy">Keep the host computer and your phone on the same private Wi-Fi. Scan this QR code to open the Vault dashboard and enter this session's access code automatically.</p>
+      <p class="body-copy">Keep the host computer and your phone on the same private Wi-Fi. Vaulter detects this host's LAN address and creates a QR code for that address and the fixed Vault port.</p>
       <div class="connect-grid">
         <div class="connect-form">
           <label for="host-ip">Host computer's LAN address</label>
-          <div class="ip-input"><span>http://</span><input id="host-ip" type="text" inputmode="decimal" placeholder="Detecting host address…" autocomplete="off" /><span id="public-port-label">:6060</span></div>
-          <button class="button button-secondary" id="qr-button" type="button">Refresh connection QR</button>
+          <div class="ip-input"><span>http://</span><input id="host-ip" type="text" placeholder="Detecting host address…" autocomplete="off" readonly aria-readonly="true" tabindex="-1" /><span id="public-port-label">:6060</span></div>
+          <button class="button button-secondary" id="qr-button" type="button" disabled>Refresh connection QR</button>
           <p class="hint" id="network-status">Detecting the host's LAN address…</p>
           <div class="access-code"><span class="eyebrow">VAULT SESSION ACCESS CODE</span><strong id="access-code">••••••••</strong><button id="copy-code" type="button">Copy code</button></div>
           <p class="hint">The code changes each time the Vault starts. Existing authorised browsers remain signed in for up to seven days.</p>
