@@ -23,6 +23,7 @@ import {
   getLocalLamport
 } from "./oplog.ts";
 import { createBrowserSession, createBrowserSessionCookie, dashboardSessionGuard, sameOriginBrowserRequest, DASHBOARD_COOKIE, browserSessionMaxAgeSeconds } from "./dashboard-auth.ts";
+import { isPrivateIPv4 } from "./lan-network.ts";
 
 const app = express();
 const server = http.createServer(app);
@@ -168,15 +169,15 @@ function safeName(name: string) {
 // API Endpoints
 // -----------------------------------------------------------------------------
 
-// The host supervisor updates the advertised LAN address when the user
-// enters the PC's Wi-Fi IPv4 address in the control panel.
+// The supervisor publishes the private LAN address detected on the host.
+// An empty address clears stale data after the host disconnects from its LAN.
 app.post("/api/settings/public-address", (req, res) => {
-  const address = String(req.body?.address || "").trim();
-  if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) || address.split(".").some(part => Number(part) > 255)) {
-    return res.status(400).json({ error: "A valid IPv4 address is required." });
+  const address = typeof req.body?.address === "string" ? req.body.address.trim() : "";
+  if (address && !isPrivateIPv4(address)) {
+    return res.status(400).json({ error: "A private LAN IPv4 address is required." });
   }
   process.env.GHOST_PUBLIC_ADDRESS = address;
-  res.json({ success: true, address });
+  res.json({ success: true, address, available: Boolean(address) });
 });
 
 // 1. Single-host vault status. Browser devices are clients, not storage peers.
