@@ -95,7 +95,7 @@ Compose creates and reuses the `ghost-vault-data` named volume automatically. Us
 2. Keep the host and family devices on the same private Wi-Fi/LAN.
 3. Click **Turn on Vault**. Ghost Vault displays the host LAN address and generates the QR code automatically when an address is available.
 4. Scan the QR code with the phone camera. It opens the Vault on TCP port 6060 and includes the current session access code.
-5. If the displayed address belongs to the wrong adapter, edit the address in the control panel and click **Refresh connection QR**.
+5. The host LAN address is detected automatically and shown as read-only. The QR code is generated only from that detected host address and the configured published Vault port. Use **Refresh connection QR** only to regenerate the code.
 
 ### Docker deployments: host LAN helper
 
@@ -109,9 +109,9 @@ Download the matching helper binary from the GitHub Release assets:
 | macOS | `ghost-vault-lan-darwin-amd64` | `ghost-vault-lan-darwin-arm64` |
 | Linux | `ghost-vault-lan-linux-amd64` | `ghost-vault-lan-linux-arm64` |
 
-Run the matching binary on the Docker host and keep it running while you use Ghost Vault. It re-checks the host address every 30 seconds, so it also follows ordinary Wi-Fi/Ethernet address changes. The helper requires no administrator/root privileges, opens no listening port, does not proxy Vault traffic, and does not change firewall settings. Use `--once` to register the address once or `--interval 60s` to change the polling interval.
+Run the matching binary on the Docker host and keep it running while you use Ghost Vault. It re-checks the host address every 30 seconds, follows Wi-Fi/Ethernet address changes, and clears the displayed address when no usable LAN interface is active. The helper requires no administrator/root privileges, opens no listening port, does not proxy Vault traffic, and does not change firewall settings. Use `--once` to register the address once or `--interval 60s` to change the polling interval. The control panel shows the detected host address as read-only; the QR endpoint uses the registered address directly and never accepts an address override from the browser.
 
-For a native (non-Docker) installation, the controller detects private IPv4 addresses directly; the helper is not needed.
+For a native (non-Docker) installation, the controller detects private IPv4 addresses directly; the helper is not needed. The detected LAN address is read-only in the control panel, and the QR code always uses that address with the configured Vault host port.
 
 ### If another device cannot connect
 

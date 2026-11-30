@@ -128,16 +128,27 @@ func main() {
 
 	client := &http.Client{Timeout: 4 * time.Second}
 	lastAddress := ""
+	hasPublished := false
 	log.Println("Ghost Vault LAN helper started. It updates the LAN address through localhost; it does not proxy Vault traffic or modify firewall rules.")
 	for {
 		address, err := discoverLANIPv4()
 		if err != nil {
 			log.Printf("LAN address not available: %v", err)
-		} else if address != lastAddress {
+			if !hasPublished || lastAddress != "" {
+				if clearErr := publishAddress(client, *controlURL, ""); clearErr != nil {
+					log.Printf("could not clear stale LAN address: %v", clearErr)
+				} else {
+					lastAddress = ""
+					hasPublished = true
+					log.Printf("Cleared host LAN address; no usable LAN interface is active.")
+				}
+			}
+		} else if !hasPublished || address != lastAddress {
 			if err := publishAddress(client, *controlURL, address); err != nil {
 				log.Printf("%v", err)
 			} else {
 				lastAddress = address
+				hasPublished = true
 				log.Printf("Host LAN address registered: %s", address)
 			}
 		}

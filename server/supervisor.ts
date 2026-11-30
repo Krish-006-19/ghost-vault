@@ -6,7 +6,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
-import { getNativeLanAddresses, isUsableIPv4 } from "./lan-network.ts";
+import { getNativeLanAddresses, isPrivateIPv4 } from "./lan-network.ts";
 
 const APP_ROOT = path.resolve(process.env.GHOST_APP_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
 const DATA_DIR = path.resolve(process.env.GHOST_DATA_DIR || path.join(APP_ROOT, ".ghost-vault-data"));
@@ -113,14 +113,17 @@ function statusPayload() {
       initialized: fs.existsSync(path.join(DATA_DIR, "vault.db")),
     },
     network: (() => {
+      const dockerized = process.env.GHOST_DOCKERIZED === "1";
       const configuredAddress = readHostConfig().publicAddress;
-      // A container only sees its Docker interface, not the host's Wi-Fi/Ethernet
-      // adapters. Docker deployments use the optional host-side LAN helper.
-      const suggestedAddresses = process.env.GHOST_DOCKERIZED === "1" ? [] : getNativeLanAddresses();
+      // Containers cannot inspect the host's Wi-Fi/Ethernet adapters. Docker
+      // deployments receive the host address from the LAN helper; native runs
+      // select from the host's own network interfaces.
+      const suggestedAddresses = dockerized ? [] : getNativeLanAddresses();
+      const publicAddress = dockerized ? configuredAddress : (suggestedAddresses[0] || "");
       return {
-        publicAddress: configuredAddress || suggestedAddresses[0] || "",
+        publicAddress,
         suggestedAddresses,
-        requiresHostHelper: process.env.GHOST_DOCKERIZED === "1" && !configuredAddress,
+        requiresHostHelper: dockerized && !publicAddress,
       };
     })(),
     logs: logLines.slice(-40),
@@ -279,9 +282,11 @@ app.post("/api/control/stop", async (_req, res) => {
 });
 
 app.post("/api/control/network-address", (req, res) => {
-  const address = String(req.body?.address || "").trim();
-  if (!isUsableIPv4(address)) {
-    return res.status(400).json({ error: "Enter a valid, reachable IPv4 address for the host's LAN, such as 192.168.1.25." });
+  // This endpoint is used by the host-side LAN helper, not by the browser UI.
+  // An empty address clears stale data when the host leaves its LAN.
+  const address = typeof req.body?.address === "string" ? req.body.address.trim() : "";
+  if (address && !isPrivateIPv4(address)) {
+    return res.status(400).json({ error: "The detected host address must be a private LAN IPv4 address." });
   }
   writeHostConfig(address);
   if (vaultProcess && vaultProcess.exitCode === null) {
@@ -292,20 +297,24 @@ app.post("/api/control/network-address", (req, res) => {
       signal: AbortSignal.timeout(2500),
     }).catch(error => appendLog("WARN", `Could not update the active Vault's advertised address: ${(error as Error).message}`));
   }
-  res.json({ success: true, address, requiresRestart: false });
+  res.json({ success: true, address, available: Boolean(address), requiresRestart: false });
 });
 
-app.get("/api/control/qr", async (req, res) => {
-  const address = String(req.query.address || "").trim();
-  if (!isUsableIPv4(address)) {
-    return res.status(400).json({ error: "Enter a valid, reachable IPv4 address for the host's LAN." });
-  }
+app.get("/api/control/qr", async (_req, res) => {
   if (!vaultAccessCode || !(vaultProcess && vaultProcess.exitCode === null)) {
     return res.status(409).json({ error: "Turn on the Vault before creating a phone connection QR code." });
   }
-  const url = `http://${address}:${VAULT_PUBLIC_PORT}/?access_code=${vaultAccessCode}`;
+  // Never trust an address supplied by the browser. The QR always uses the
+  // address detected on the host (LAN helper in Docker, native interface scan otherwise).
+  const address = process.env.GHOST_DOCKERIZED === "1"
+    ? readHostConfig().publicAddress
+    : getNativeLanAddresses()[0] || "";
+  if (!isPrivateIPv4(address)) {
+    return res.status(409).json({ error: "No host LAN address has been detected yet. Connect the host to Wi-Fi or Ethernet and wait for detection." });
+  }
+  const url = `http://${address}:${VAULT_PUBLIC_PORT}/?access_code=${encodeURIComponent(vaultAccessCode)}`;
   try {
-    res.json({ url, dataUrl: await QRCode.toDataURL(url, { width: 240, margin: 2, errorCorrectionLevel: "M", color: { dark: "#17221b", light: "#f7f7f0" } }) });
+    res.json({ address, port: VAULT_PUBLIC_PORT, url, dataUrl: await QRCode.toDataURL(url, { width: 240, margin: 2, errorCorrectionLevel: "M", color: { dark: "#17221b", light: "#f7f7f0" } }) });
   } catch {
     res.status(500).json({ error: "Could not create the connection QR code." });
   }

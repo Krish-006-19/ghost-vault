@@ -3,7 +3,8 @@ const state = {
   running: false,
   accessCode: null,
   qrKey: "",
-  manualAddress: false,
+  hostAddress: "",
+  publicPort: null,
   qrBusy: false,
 };
 let toastTimer;
@@ -30,6 +31,7 @@ function render(data) {
   const stopping = vault.state === "stopping";
   state.running = running;
   state.accessCode = vault.accessCode;
+  state.publicPort = vault.publicPort || vault.port;
 
   $("public-port-label").textContent = `:${vault.publicPort || vault.port}`;
   $("footer-vault-port").textContent = `:${vault.publicPort || vault.port}`;
@@ -50,18 +52,18 @@ function render(data) {
   $("access-code").textContent = running && vault.accessCode ? vault.accessCode : "••••••••";
 
   const network = data.network || {};
-  const suggested = network.publicAddress || (network.suggestedAddresses || [])[0] || "";
+  const suggested = network.publicAddress || "";
   const hostIpInput = $("host-ip");
-  if (!state.manualAddress && suggested && hostIpInput.value !== suggested) {
-    hostIpInput.value = suggested;
-  }
+  state.hostAddress = suggested;
+  // Always overwrite the display, including clearing it when the address is lost.
+  hostIpInput.value = suggested;
   $("network-status").textContent = suggested
     ? (network.requiresHostHelper
-      ? "Host address registered by the LAN helper."
+      ? "Host LAN address detected by the companion helper."
       : `Detected host LAN address: ${suggested}`)
     : network.requiresHostHelper
-      ? "Run the Ghost Vault LAN helper on this computer to detect its Wi-Fi/Ethernet address automatically."
-      : "No LAN IPv4 address detected. Connect to Wi-Fi/Ethernet or enter the host address manually.";
+      ? "Waiting for the host LAN helper to detect this computer's Wi-Fi/Ethernet address."
+      : "No private LAN IPv4 address detected. Connect this computer to Wi-Fi or Ethernet.";
 
   $("saved-badge").textContent = data.storage.initialized ? "Existing vault data found" : "Ready for first use";
   $("action-note").textContent = running
@@ -71,51 +73,63 @@ function render(data) {
   const log = $("activity-log");
   log.scrollTop = log.scrollHeight;
 
-  if (!running) {
+  if (!running || !suggested) {
     state.qrKey = "";
     $("qr-image").hidden = true;
+    $("qr-image").removeAttribute("src");
     $("qr-link").hidden = true;
+    $("qr-link").removeAttribute("href");
+    $("qr-link").textContent = "";
     $("qr-placeholder").hidden = false;
-  } else if (hostIpInput.value.trim()) {
-    const key = `${hostIpInput.value.trim()}|${vault.accessCode}`;
+    $("qr-placeholder").querySelector("strong").textContent = running
+      ? "Waiting for host LAN address"
+      : "Your QR code appears here";
+    $("qr-placeholder").querySelector("small").textContent = running
+      ? "Connect the host to Wi-Fi/Ethernet and wait for address detection."
+      : "Turn on the Vault to generate a connection QR code.";
+    $("qr-button").disabled = !running || !suggested;
+  } else {
+    $("qr-placeholder").querySelector("strong").textContent = "Your QR code appears here";
+    $("qr-placeholder").querySelector("small").textContent = "Scan to open this host's Vault.";
+    $("qr-button").disabled = false;
+    const key = `${suggested}|${state.publicPort}|${state.accessCode}`;
     if (key !== state.qrKey && !state.qrBusy) void generateQr(false);
   }
 }
 
 async function generateQr(showToast = true) {
-  const address = $("host-ip").value.trim();
   if (!state.running || !state.accessCode) {
     if (showToast) toast("Turn on the Vault first.", true);
     return;
   }
-  if (!address) {
-    if (showToast) toast("No host LAN address detected. Start the LAN helper or enter the address.", true);
+  if (!state.hostAddress) {
+    if (showToast) toast("Waiting for the host LAN address to be detected.", true);
     return;
   }
   if (state.qrBusy) return;
   state.qrBusy = true;
   $("qr-button").disabled = true;
   try {
-    await request("/api/control/network-address", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address }),
-    });
-    const data = await request(`/api/control/qr?address=${encodeURIComponent(address)}`);
+    // The server chooses the registered host LAN address. The browser cannot
+    // override the destination encoded in the QR.
+    const data = await request("/api/control/qr");
     $("qr-image").src = data.dataUrl;
     $("qr-image").hidden = false;
     $("qr-placeholder").hidden = true;
     $("qr-link").href = data.url;
     $("qr-link").textContent = data.url;
     $("qr-link").hidden = false;
-    state.qrKey = `${address}|${state.accessCode}`;
+    state.qrKey = `${data.address}|${data.port}|${state.accessCode}`;
     if (showToast) toast("Connection QR code refreshed.");
   } catch (error) {
     $("network-status").textContent = error.message;
+    $("qr-image").hidden = true;
+    $("qr-link").hidden = true;
+    $("qr-placeholder").hidden = false;
     if (showToast) toast(error.message, true);
   } finally {
     state.qrBusy = false;
-    $("qr-button").disabled = false;
+    $("qr-button").disabled = !state.running || !state.hostAddress;
   }
 }
 
@@ -173,13 +187,6 @@ $("copy-code").addEventListener("click", async () => {
 });
 
 $("qr-button").addEventListener("click", () => generateQr(true));
-$("host-ip").addEventListener("input", () => {
-  state.manualAddress = true;
-  state.qrKey = "";
-});
-$("host-ip").addEventListener("change", () => {
-  if (state.running) void generateQr(false);
-});
 $("refresh-button").addEventListener("click", refresh);
 void refresh();
 setInterval(() => { void refresh(); }, 5000);
