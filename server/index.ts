@@ -188,9 +188,11 @@ app.get("/api/status", (_req, res) => {
   res.json({
     port: meta.httpPort,
     host: HOST,
-    addresses: process.env.GHOST_PUBLIC_ADDRESS
-      ? [String(process.env.GHOST_PUBLIC_ADDRESS), ...getLanAddresses().filter(address => address !== process.env.GHOST_PUBLIC_ADDRESS)]
-      : getLanAddresses(),
+    addresses: process.env.GHOST_DOCKERIZED === "1"
+      ? (process.env.GHOST_PUBLIC_ADDRESS ? [String(process.env.GHOST_PUBLIC_ADDRESS)] : [])
+      : process.env.GHOST_PUBLIC_ADDRESS
+        ? [String(process.env.GHOST_PUBLIC_ADDRESS), ...getLanAddresses().filter(address => address !== process.env.GHOST_PUBLIC_ADDRESS)]
+        : getLanAddresses(),
     vault: {
       vaultId: meta.vaultId,
       vaultName: meta.vaultName,
