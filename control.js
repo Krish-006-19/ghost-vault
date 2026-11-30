@@ -4,6 +4,7 @@ const state = {
   accessCode: null,
   qrKey: "",
   hostAddress: "",
+  publicPort: null,
   qrBusy: false,
 };
 let toastTimer;
@@ -30,6 +31,7 @@ function render(data) {
   const stopping = vault.state === "stopping";
   state.running = running;
   state.accessCode = vault.accessCode;
+  state.publicPort = vault.publicPort || vault.port;
 
   $("public-port-label").textContent = `:${vault.publicPort || vault.port}`;
   $("footer-vault-port").textContent = `:${vault.publicPort || vault.port}`;
@@ -87,7 +89,7 @@ function render(data) {
     $("qr-placeholder").querySelector("strong").textContent = "Your QR code appears here";
     $("qr-placeholder").querySelector("small").textContent = "Scan to open this host's Vault.";
     $("qr-button").disabled = false;
-    const key = `${suggested}|${vault.publicPort || vault.port}|${vault.accessCode}`;
+    const key = `${suggested}|${state.publicPort}|${state.accessCode}`;
     if (key !== state.qrKey && !state.qrBusy) void generateQr(false);
   }
 }
@@ -114,7 +116,7 @@ async function generateQr(showToast = true) {
     $("qr-link").href = data.url;
     $("qr-link").textContent = data.url;
     $("qr-link").hidden = false;
-    state.qrKey = `${state.hostAddress}|${data.url}`;
+    state.qrKey = `${state.hostAddress}|${state.publicPort}|${state.accessCode}`;
     if (showToast) toast("Connection QR code refreshed.");
   } catch (error) {
     $("network-status").textContent = error.message;
