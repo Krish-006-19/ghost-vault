@@ -76,7 +76,10 @@ function render(data) {
   if (!running || !suggested) {
     state.qrKey = "";
     $("qr-image").hidden = true;
+    $("qr-image").removeAttribute("src");
     $("qr-link").hidden = true;
+    $("qr-link").removeAttribute("href");
+    $("qr-link").textContent = "";
     $("qr-placeholder").hidden = false;
     $("qr-placeholder").querySelector("strong").textContent = running
       ? "Waiting for host LAN address"
@@ -116,7 +119,7 @@ async function generateQr(showToast = true) {
     $("qr-link").href = data.url;
     $("qr-link").textContent = data.url;
     $("qr-link").hidden = false;
-    state.qrKey = `${state.hostAddress}|${state.publicPort}|${state.accessCode}`;
+    state.qrKey = `${data.address}|${data.port}|${state.accessCode}`;
     if (showToast) toast("Connection QR code refreshed.");
   } catch (error) {
     $("network-status").textContent = error.message;
@@ -126,7 +129,7 @@ async function generateQr(showToast = true) {
     if (showToast) toast(error.message, true);
   } finally {
     state.qrBusy = false;
-    $("qr-button").disabled = !state.hostAddress;
+    $("qr-button").disabled = !state.running || !state.hostAddress;
   }
 }
 
