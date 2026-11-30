@@ -11,7 +11,7 @@ export function isUsableIPv4(address: string): boolean {
   return true;
 }
 
-function isPrivateIPv4(address: string): boolean {
+export function isPrivateIPv4(address: string): boolean {
   if (!isUsableIPv4(address)) return false;
   const [first, second] = address.split(".").map(Number);
   return first === 10 ||
