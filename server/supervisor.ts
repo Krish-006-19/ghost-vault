@@ -314,7 +314,7 @@ app.get("/api/control/qr", async (_req, res) => {
   }
   const url = `http://${address}:${VAULT_PUBLIC_PORT}/?access_code=${encodeURIComponent(vaultAccessCode)}`;
   try {
-    res.json({ url, dataUrl: await QRCode.toDataURL(url, { width: 240, margin: 2, errorCorrectionLevel: "M", color: { dark: "#17221b", light: "#f7f7f0" } }) });
+    res.json({ address, port: VAULT_PUBLIC_PORT, url, dataUrl: await QRCode.toDataURL(url, { width: 240, margin: 2, errorCorrectionLevel: "M", color: { dark: "#17221b", light: "#f7f7f0" } }) });
   } catch {
     res.status(500).json({ error: "Could not create the connection QR code." });
   }
