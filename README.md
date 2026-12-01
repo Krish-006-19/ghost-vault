@@ -1,4 +1,4 @@
-# 👻 Ghost Vault
+# Vaulter
 
 **One computer hosts the family vault. Phones and other computers connect through their browser.** The Docker image starts a small host control panel first. The vault service itself starts only when the host clicks **Turn on Vault**.
 
