@@ -24,41 +24,37 @@ async function request(url, options = {}) {
   return data;
 }
 
-function getHostHelperInstructions() {
-  const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
-  if (/Win/i.test(platform)) {
-    return {
-      name: "Windows",
-      command: "irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex",
-      instructions: "Run this command in Windows PowerShell on the computer hosting Docker. The launcher downloads the matching Windows helper, verifies its SHA-256 checksum, and starts it. Keep the PowerShell window open."
-    };
+const LAN_HELPER_SETUPS = {
+  ubuntu: {
+    name: "Ubuntu",
+    command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
+    instructions: "Run this command in a terminal on the Ubuntu computer hosting Docker. It detects the CPU architecture, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep the terminal open while using Vaulter."
+  },
+  macos: {
+    name: "macOS",
+    command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
+    instructions: "Run this command in Terminal on the Mac hosting Docker. It detects Intel vs Apple Silicon, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep Terminal open while using Vaulter."
+  },
+  windows: {
+    name: "Windows",
+    command: "irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex",
+    instructions: "Run this command in Windows PowerShell on the Windows computer hosting Docker. It downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep the PowerShell window open while using Vaulter."
   }
-  if (/Mac|iPhone|iPad/i.test(platform)) {
-    return {
-      name: "macOS",
-      command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
-      instructions: "Run this command in Terminal on the Mac hosting Docker. The launcher detects Intel vs Apple Silicon, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep Terminal open."
-    };
-  }
-  if (/Linux|X11|Ubuntu/i.test(platform)) {
-    return {
-      name: "Linux",
-      command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
-      instructions: "Run this command in a terminal on the Linux computer hosting Docker. The launcher detects amd64 vs ARM64, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep the terminal open."
-    };
-  }
-  return {
-    name: "your host OS",
-    command: "https://github.com/Krish-006-19/vaulter/releases/latest",
-    instructions: "Open the latest Vaulter Release, download the helper matching this computer's operating system and CPU architecture, then run it on the host computer outside Docker."
-  };
-}
+};
 
 function configureLanHelperInstructions() {
-  const setup = getHostHelperInstructions();
-  $("lan-helper-instructions").textContent = setup.instructions;
-  $("lan-helper-command").textContent = setup.command;
-  $("copy-lan-helper-command").textContent = "Copy " + setup.name + " setup command";
+  const selectedOS = $("lan-helper-os").value;
+  const setup = LAN_HELPER_SETUPS[selectedOS];
+  $("lan-helper-instructions").textContent = setup
+    ? setup.instructions
+    : "Select the operating system of the computer hosting Docker. Then copy the command and run it in that computer's terminal.";
+  $("lan-helper-command").textContent = setup
+    ? setup.command
+    : "Select an operating system to see its setup command.";
+  $("copy-lan-helper-command").disabled = !setup;
+  $("copy-lan-helper-command").textContent = setup
+    ? "Copy " + setup.name + " command"
+    : "Copy setup command";
 }
 
 function render(data) {
@@ -226,13 +222,16 @@ $("copy-code").addEventListener("click", async () => {
 });
 
 $("qr-button").addEventListener("click", () => generateQr(true));
+$("lan-helper-os").addEventListener("change", configureLanHelperInstructions);
 $("copy-lan-helper-command").addEventListener("click", async () => {
-  const command = $("lan-helper-command").textContent.trim();
+  const setup = LAN_HELPER_SETUPS[$("lan-helper-os").value];
+  if (!setup) return toast("Select your host operating system first.", true);
+  const command = setup.command;
   try {
     await navigator.clipboard.writeText(command);
     toast("LAN helper setup command copied. Run it in the host computer's terminal.");
   } catch {
-    toast("Copy the PowerShell command shown in the setup panel.", true);
+    toast("Copy the command shown in the setup panel manually.", true);
   }
 });
 $("refresh-button").addEventListener("click", refresh);
