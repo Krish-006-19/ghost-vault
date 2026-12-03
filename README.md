@@ -99,13 +99,19 @@ Compose creates and reuses the `ghost-vault-data` named volume automatically. Us
 
 ### Docker deployments: host LAN helper
 
-**Windows one-command setup (recommended):** after starting the existing Docker container with port `127.0.0.1:6061:6061` published, open PowerShell and run:
+**Windows:** after starting the existing Docker container with port `127.0.0.1:6061:6061` published, open PowerShell and run:
 
 ```powershell
 irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex
 ```
 
-The launcher checks the local controller, downloads the correct Windows helper from the latest GitHub Release, verifies its SHA-256 against `SHA256SUMS`, and starts it. Keep that PowerShell window open while using Vaulter. It does not recreate or modify the Docker container or its data volume. Press Ctrl+C to stop only the helper.
+**macOS and Linux (Ubuntu included):** open Terminal on the computer hosting Docker and run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh
+```
+
+Both launchers check the local controller, detect the host operating system and CPU architecture, download the matching helper from the latest GitHub Release, verify its SHA-256 against `SHA256SUMS`, and start it. Users do not need Go installed. Keep the terminal open while using Vaulter. The launchers do not recreate or modify the Docker container or its data volume. Press Ctrl+C to stop only the helper.
 
 
 
