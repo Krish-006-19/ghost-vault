@@ -71,7 +71,7 @@ jobs:
             echo "package.json has an invalid release version: $version" >&2
             exit 1
           fi
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "tag=lan-agent-v$version" >> "$GITHUB_OUTPUT"
 
       - name: Attach helper binaries to the GitHub Release
         if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
