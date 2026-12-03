@@ -2,8 +2,22 @@ name: Publish Ghost Vault image
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+    paths:
+      - "Dockerfile"
+      - "server/**"
+      - "src/**"
+      - "control.html"
+      - "control.css"
+      - "control.js"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/docker-publish.yml"
   workflow_dispatch:
 
 permissions:
