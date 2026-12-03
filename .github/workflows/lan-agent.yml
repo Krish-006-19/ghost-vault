@@ -1,11 +1,20 @@
-name: Build Ghost Vault LAN helper
+name: Build Vaulter LAN helper
 
 on:
   pull_request:
+    paths:
+      - "lan-agent/**"
+      - ".github/workflows/lan-agent.yml"
   push:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Create or update a GitHub Release using the package.json version"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -16,14 +25,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: "1.23.x"
           cache-dependency-path: lan-agent/go.mod
+
       - name: Test LAN helper
         working-directory: lan-agent
         run: go test ./...
+
       - name: Build Windows, macOS and Linux binaries
         working-directory: lan-agent
         shell: bash
@@ -33,12 +45,42 @@ jobs:
           for target in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
             os="${target%/*}"
             arch="${target#*/}"
-            output="dist/ghost-vault-lan-${os}-${arch}"
+            output="dist/vaulter-lan-agent-${os}-${arch}"
             if [[ "$os" == "windows" ]]; then output="$output.exe"; fi
             GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$output" .
           done
-      - name: Attach helper binaries to the tagged release
-        if: startsWith(github.ref, 'refs/tags/')
+          cd dist
+          sha256sum vaulter-lan-agent-* > SHA256SUMS
+
+      - name: Upload binaries as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaulter-lan-agent-binaries
+          path: lan-agent/dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Resolve release tag from package.json
+        id: release_tag
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "package.json has an invalid release version: $version" >&2
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Attach helper binaries to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         uses: softprops/action-gh-release@v2
         with:
-          files: lan-agent/dist/*
+          tag_name: ${{ steps.release_tag.outputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Vaulter LAN Helper ${{ steps.release_tag.outputs.tag || github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            lan-agent/dist/*
