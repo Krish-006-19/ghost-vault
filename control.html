@@ -43,7 +43,14 @@
             <div class="lan-helper-copy">
               <strong>One-time host setup required</strong>
               <p id="lan-helper-instructions">Run the host helper on this computer, outside Docker. Keep its terminal open while using Vaulter.</p>
-              <code id="lan-helper-command">Choose your host operating system to see the setup command.</code>
+              <label for="lan-helper-os">Select the operating system of the computer hosting Docker</label>
+              <select id="lan-helper-os" class="lan-helper-os">
+                <option value="">Choose your operating system</option>
+                <option value="ubuntu">Ubuntu</option>
+                <option value="macos">macOS</option>
+                <option value="windows">Windows</option>
+              </select>
+              <code id="lan-helper-command">Select an operating system to see its setup command.</code>
             </div>
             <div class="lan-helper-actions">
               <button class="button button-secondary" id="copy-lan-helper-command" type="button">Copy setup command</button>
