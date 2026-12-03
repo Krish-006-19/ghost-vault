@@ -99,6 +99,16 @@ Compose creates and reuses the `ghost-vault-data` named volume automatically. Us
 
 ### Docker deployments: host LAN helper
 
+**Windows one-command setup (recommended):** after starting the existing Docker container with port `127.0.0.1:6061:6061` published, open PowerShell and run:
+
+```powershell
+irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex
+```
+
+The launcher checks the local controller, downloads the correct Windows helper from the latest GitHub Release, verifies its SHA-256 against `SHA256SUMS`, and starts it. Keep that PowerShell window open while using Vaulter. It does not recreate or modify the Docker container or its data volume. Press Ctrl+C to stop only the helper.
+
+
+
 Docker containers cannot enumerate the host computer's physical Wi-Fi/Ethernet adapters. For Docker Desktop on Windows/macOS or Docker Engine on Linux, run the small host-side LAN helper on the same computer that runs Docker. It detects the host's active private IPv4 address and registers it with the local-only control panel at `127.0.0.1:6061`.
 
 **Download the prebuilt helper:** open [Vaulter Releases](https://github.com/Krish-006-19/vaulter/releases/latest) and download the asset for your host OS and CPU architecture. End users do not need Go installed.
