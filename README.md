@@ -99,19 +99,21 @@ Compose creates and reuses the `ghost-vault-data` named volume automatically. Us
 
 ### Docker deployments: host LAN helper
 
-A container sees its own Docker network interfaces, not the host computer's Wi-Fi/Ethernet address. For Docker Desktop on Windows/macOS or Docker Engine on Linux, run the small host-side helper on the same computer that runs Docker. It detects the host's active private IPv4 address and sends it to the local-only control panel through `127.0.0.1:6061`.
+Docker containers cannot enumerate the host computer's physical Wi-Fi/Ethernet adapters. For Docker Desktop on Windows/macOS or Docker Engine on Linux, run the small host-side LAN helper on the same computer that runs Docker. It detects the host's active private IPv4 address and registers it with the local-only control panel at `127.0.0.1:6061`.
 
-Download the matching helper binary from the GitHub Release assets:
+**Download the prebuilt helper:** open [Vaulter Releases](https://github.com/Krish-006-19/vaulter/releases/latest) and download the asset for your host OS and CPU architecture. End users do not need Go installed.
 
 | Host OS | x64 | ARM64 |
 |---|---|---|
-| Windows | `ghost-vault-lan-windows-amd64.exe` | `ghost-vault-lan-windows-arm64.exe` |
-| macOS | `ghost-vault-lan-darwin-amd64` | `ghost-vault-lan-darwin-arm64` |
-| Linux | `ghost-vault-lan-linux-amd64` | `ghost-vault-lan-linux-arm64` |
+| Windows | `vaulter-lan-agent-windows-amd64.exe` | `vaulter-lan-agent-windows-arm64.exe` |
+| macOS | `vaulter-lan-agent-darwin-amd64` | `vaulter-lan-agent-darwin-arm64` |
+| Linux | `vaulter-lan-agent-linux-amd64` | `vaulter-lan-agent-linux-arm64` |
 
-Run the matching binary on the Docker host and keep it running while you use Ghost Vault. It re-checks the host address every 30 seconds, follows Wi-Fi/Ethernet address changes, and clears the displayed address when no usable LAN interface is active. The helper requires no administrator/root privileges, opens no listening port, does not proxy Vault traffic, and does not change firewall settings. Use `--once` to register the address once or `--interval 60s` to change the polling interval. The control panel shows the detected host address as read-only; the QR endpoint uses the registered address directly and never accepts an address override from the browser.
+The release also includes `SHA256SUMS` so downloaded binaries can be verified. Run the matching binary on the Docker host and keep it running while you use Vaulter. It re-checks the host address every 30 seconds, follows Wi-Fi/Ethernet address changes, and clears the displayed address when no usable LAN interface is active. It requires no administrator/root privileges, opens no listening port, does not proxy Vault traffic, and does not change firewall settings. Use `--once` to register the address once or `--interval 60s` to change the polling interval.
 
-For a native (non-Docker) installation, the controller detects private IPv4 addresses directly; the helper is not needed. The detected LAN address is read-only in the control panel, and the QR code always uses that address with the configured Vault host port.
+**First release / maintainer action:** if the Releases page has no release yet, open [Actions → Build Vaulter LAN helper](https://github.com/Krish-006-19/vaulter/actions/workflows/lan-agent.yml), select the `main` branch, leave `publish_release` enabled, and run the workflow. It tests the helper, builds all six binaries, and creates a release using the version in `package.json`. Future `v*` tags also publish the binaries automatically.
+
+For a native (non-Docker) installation, the controller detects private IPv4 addresses directly; the helper is not needed. Without the helper in Docker mode, the Vault itself still works: open `http://HOST-LAN-IP:6060` manually and enter the access code shown in the host control panel. Automatic address display and QR generation remain unavailable until the helper registers the host address.
 
 ### If another device cannot connect
 
