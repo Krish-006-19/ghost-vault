@@ -90,4 +90,6 @@ say ""
 say "Press Ctrl+C to stop the helper. This does not stop the Docker container."
 say ""
 
+rm -rf "$TMP_DIR"
+trap - EXIT HUP INT TERM
 exec "$HELPER_PATH"
