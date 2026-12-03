@@ -39,6 +39,17 @@
           <div class="ip-input"><span>http://</span><input id="host-ip" type="text" placeholder="Detecting host address…" autocomplete="off" readonly aria-readonly="true" tabindex="-1" /><span id="public-port-label">:6060</span></div>
           <button class="button button-secondary" id="qr-button" type="button" disabled>Refresh connection QR</button>
           <p class="hint" id="network-status">Detecting the host's LAN address…</p>
+          <div class="lan-helper-setup" id="lan-helper-setup" hidden>
+            <div class="lan-helper-copy">
+              <strong>One-time host setup required</strong>
+              <p>Docker cannot read your Windows Wi-Fi adapter. Run this command in PowerShell on the computer hosting Docker. Keep that terminal open while using Vaulter.</p>
+              <code id="lan-helper-command">irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex</code>
+            </div>
+            <div class="lan-helper-actions">
+              <button class="button button-secondary" id="copy-lan-helper-command" type="button">Copy PowerShell command</button>
+              <a href="https://github.com/Krish-006-19/vaulter/releases/latest" target="_blank" rel="noopener">Download helper manually ↗</a>
+            </div>
+          </div>
           <div class="access-code"><span class="eyebrow">VAULT SESSION ACCESS CODE</span><strong id="access-code">••••••••</strong><button id="copy-code" type="button">Copy code</button></div>
           <p class="hint">The code changes each time the Vault starts. Existing authorised browsers remain signed in for up to seven days.</p>
           <p class="hint firewall-note">If another device cannot open the link, allow inbound TCP port 6060 on the host's private network. Guest Wi-Fi or router client isolation can block device-to-device traffic.</p>
