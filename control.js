@@ -24,6 +24,43 @@ async function request(url, options = {}) {
   return data;
 }
 
+function getHostHelperInstructions() {
+  const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
+  if (/Win/i.test(platform)) {
+    return {
+      name: "Windows",
+      command: "irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex",
+      instructions: "Run this command in Windows PowerShell on the computer hosting Docker. The launcher downloads the matching Windows helper, verifies its SHA-256 checksum, and starts it. Keep the PowerShell window open."
+    };
+  }
+  if (/Mac|iPhone|iPad/i.test(platform)) {
+    return {
+      name: "macOS",
+      command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
+      instructions: "Run this command in Terminal on the Mac hosting Docker. The launcher detects Intel vs Apple Silicon, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep Terminal open."
+    };
+  }
+  if (/Linux|X11|Ubuntu/i.test(platform)) {
+    return {
+      name: "Linux",
+      command: "curl -fsSL https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.sh | sh",
+      instructions: "Run this command in a terminal on the Linux computer hosting Docker. The launcher detects amd64 vs ARM64, downloads the matching helper, verifies its SHA-256 checksum, and starts it. Keep the terminal open."
+    };
+  }
+  return {
+    name: "your host OS",
+    command: "https://github.com/Krish-006-19/vaulter/releases/latest",
+    instructions: "Open the latest Vaulter Release, download the helper matching this computer's operating system and CPU architecture, then run it on the host computer outside Docker."
+  };
+}
+
+function configureLanHelperInstructions() {
+  const setup = getHostHelperInstructions();
+  $("lan-helper-instructions").textContent = setup.instructions;
+  $("lan-helper-command").textContent = setup.command;
+  $("copy-lan-helper-command").textContent = "Copy " + setup.name + " setup command";
+}
+
 function render(data) {
   const vault = data.vault;
   const running = vault.state === "running";
@@ -65,6 +102,7 @@ function render(data) {
       ? "Host helper not connected. Run the one-time PowerShell setup below."
       : "No private LAN IPv4 address detected. Connect this computer to Wi-Fi or Ethernet.";
   $("lan-helper-setup").hidden = !(network.requiresHostHelper && !suggested);
+  if (network.requiresHostHelper && !suggested) configureLanHelperInstructions();
 
   $("saved-badge").textContent = data.storage.initialized ? "Existing vault data found" : "Ready for first use";
   $("action-note").textContent = running
@@ -192,7 +230,7 @@ $("copy-lan-helper-command").addEventListener("click", async () => {
   const command = $("lan-helper-command").textContent.trim();
   try {
     await navigator.clipboard.writeText(command);
-    toast("LAN helper setup command copied.");
+    toast("LAN helper setup command copied. Run it in the host computer's terminal.");
   } catch {
     toast("Copy the PowerShell command shown in the setup panel.", true);
   }
