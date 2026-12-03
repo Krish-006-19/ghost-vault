@@ -6,8 +6,13 @@ on:
       - "lan-agent/**"
       - ".github/workflows/lan-agent.yml"
   push:
+    branches:
+      - main
     tags:
       - "v*"
+    paths:
+      - "lan-agent/**"
+      - ".github/workflows/lan-agent.yml"
   workflow_dispatch:
     inputs:
       publish_release:
