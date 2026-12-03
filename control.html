@@ -42,11 +42,11 @@
           <div class="lan-helper-setup" id="lan-helper-setup" hidden>
             <div class="lan-helper-copy">
               <strong>One-time host setup required</strong>
-              <p>Docker cannot read your Windows Wi-Fi adapter. Run this command in PowerShell on the computer hosting Docker. Keep that terminal open while using Vaulter.</p>
-              <code id="lan-helper-command">irm https://raw.githubusercontent.com/Krish-006-19/vaulter/main/scripts/start-vaulter-lan.ps1 | iex</code>
+              <p id="lan-helper-instructions">Run the host helper on this computer, outside Docker. Keep its terminal open while using Vaulter.</p>
+              <code id="lan-helper-command">Choose your host operating system to see the setup command.</code>
             </div>
             <div class="lan-helper-actions">
-              <button class="button button-secondary" id="copy-lan-helper-command" type="button">Copy PowerShell command</button>
+              <button class="button button-secondary" id="copy-lan-helper-command" type="button">Copy setup command</button>
               <a href="https://github.com/Krish-006-19/vaulter/releases/latest" target="_blank" rel="noopener">Download helper manually ↗</a>
             </div>
           </div>
