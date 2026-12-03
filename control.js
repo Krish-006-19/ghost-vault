@@ -62,8 +62,9 @@ function render(data) {
       ? "Host LAN address detected by the companion helper."
       : `Detected host LAN address: ${suggested}`)
     : network.requiresHostHelper
-      ? "Waiting for the host LAN helper to detect this computer's Wi-Fi/Ethernet address."
+      ? "Host helper not connected. Run the one-time PowerShell setup below."
       : "No private LAN IPv4 address detected. Connect this computer to Wi-Fi or Ethernet.";
+  $("lan-helper-setup").hidden = !(network.requiresHostHelper && !suggested);
 
   $("saved-badge").textContent = data.storage.initialized ? "Existing vault data found" : "Ready for first use";
   $("action-note").textContent = running
@@ -187,6 +188,15 @@ $("copy-code").addEventListener("click", async () => {
 });
 
 $("qr-button").addEventListener("click", () => generateQr(true));
+$("copy-lan-helper-command").addEventListener("click", async () => {
+  const command = $("lan-helper-command").textContent.trim();
+  try {
+    await navigator.clipboard.writeText(command);
+    toast("LAN helper setup command copied.");
+  } catch {
+    toast("Copy the PowerShell command shown in the setup panel.", true);
+  }
+});
 $("refresh-button").addEventListener("click", refresh);
 void refresh();
 setInterval(() => { void refresh(); }, 5000);
