@@ -95,7 +95,7 @@ function render(data) {
       ? "Host LAN address detected by the companion helper."
       : `Detected host LAN address: ${suggested}`)
     : network.requiresHostHelper
-      ? "Host helper not connected. Run the one-time PowerShell setup below."
+      ? "Host helper not connected. Run the one-time setup command below."
       : "No private LAN IPv4 address detected. Connect this computer to Wi-Fi or Ethernet.";
   $("lan-helper-setup").hidden = !(network.requiresHostHelper && !suggested);
   if (network.requiresHostHelper && !suggested) configureLanHelperInstructions();
