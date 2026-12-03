@@ -10,3 +10,13 @@
   border-left: 2px solid var(--amber, #ddc58e);
   background: rgba(221, 197, 142, 0.05);
 }
+
+.lan-helper-setup{margin-top:14px;padding:14px;border:1px solid rgba(221,197,142,.26);border-left:3px solid var(--amber);border-radius:10px;background:rgba(221,197,142,.055)}
+.lan-helper-setup[hidden]{display:none}
+.lan-helper-copy strong{display:block;color:#e7d5aa;font-size:12px;letter-spacing:.03em}
+.lan-helper-copy p{color:var(--muted);font-size:11px;line-height:1.7;margin:6px 0 10px}
+.lan-helper-copy code{display:block;padding:10px;border:1px solid var(--line);border-radius:7px;background:#141c17;color:#dce8d4;font:11px/1.6 var(--mono);overflow-wrap:anywhere;user-select:all}
+.lan-helper-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+.lan-helper-actions .button{min-height:36px;padding:0 12px;font-size:11px}
+.lan-helper-actions a{color:var(--sage);font-size:11px;text-decoration:none}
+.lan-helper-actions a:hover{text-decoration:underline}
