@@ -33,6 +33,8 @@ let starting: Promise<void> | null = null;
 let stopping: Promise<void> | null = null;
 let shuttingDown = false;
 const logLines: string[] = [];
+const HOST_HELPER_STALE_AFTER_MS = 12_000;
+let lastHostHelperSeenAt = 0;
 const hostConfigPath = path.join(DATA_DIR, "host-config.json");
 const dashboardSecretPath = path.join(DATA_DIR, "dashboard-session.key");
 function readOrCreateDashboardSecret(): string {
@@ -60,6 +62,10 @@ function writeHostConfig(publicAddress: string) {
   const temp = `${hostConfigPath}.tmp`;
   fs.writeFileSync(temp, JSON.stringify({ publicAddress }, null, 2), { mode: 0o600 });
   fs.renameSync(temp, hostConfigPath);
+}
+
+function isHostHelperFresh(): boolean {
+  return lastHostHelperSeenAt > 0 && Date.now() - lastHostHelperSeenAt <= HOST_HELPER_STALE_AFTER_MS;
 }
 
 function appendLog(source: string, chunk: Buffer | string) {
@@ -119,7 +125,8 @@ function statusPayload() {
       // deployments receive the host address from the LAN helper; native runs
       // select from the host's own network interfaces.
       const suggestedAddresses = dockerized ? [] : getNativeLanAddresses();
-      const publicAddress = dockerized ? configuredAddress : (suggestedAddresses[0] || "");
+      const helperFresh = isHostHelperFresh();
+      const publicAddress = dockerized ? (helperFresh ? configuredAddress : "") : (suggestedAddresses[0] || "");
       return {
         publicAddress,
         suggestedAddresses,
@@ -288,14 +295,22 @@ app.post("/api/control/network-address", (req, res) => {
   if (address && !isPrivateIPv4(address)) {
     return res.status(400).json({ error: "The detected host address must be a private LAN IPv4 address." });
   }
-  writeHostConfig(address);
-  if (vaultProcess && vaultProcess.exitCode === null) {
-    void fetch(`http://127.0.0.1:${VAULT_PORT}/api/settings/public-address`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ address }),
-      signal: AbortSignal.timeout(2500),
-    }).catch(error => appendLog("WARN", `Could not update the active Vault's advertised address: ${(error as Error).message}`));
+
+  const previousAddress = readHostConfig().publicAddress;
+  // Every request refreshes the in-memory lease, even when the IP is unchanged.
+  // A stopped helper therefore cannot leave an old router address active.
+  lastHostHelperSeenAt = Date.now();
+  if (address !== previousAddress) {
+    writeHostConfig(address);
+    if (vaultProcess && vaultProcess.exitCode === null) {
+      void fetch("http://127.0.0.1:" + VAULT_PORT + "/api/settings/public-address", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address }),
+        signal: AbortSignal.timeout(2500),
+      }).catch(error => appendLog("WARN", "Could not update the active Vault's advertised address: " + (error as Error).message));
+    }
+    appendLog("CONTROL", address ? "Host LAN address changed: " + (previousAddress || "none") + " -> " + address + "." : "Host LAN address cleared.");
   }
   res.json({ success: true, address, available: Boolean(address), requiresRestart: false });
 });
@@ -307,7 +322,7 @@ app.get("/api/control/qr", async (_req, res) => {
   // Never trust an address supplied by the browser. The QR always uses the
   // address detected on the host (LAN helper in Docker, native interface scan otherwise).
   const address = process.env.GHOST_DOCKERIZED === "1"
-    ? readHostConfig().publicAddress
+    ? (isHostHelperFresh() ? readHostConfig().publicAddress : "")
     : getNativeLanAddresses()[0] || "";
   if (!isPrivateIPv4(address)) {
     return res.status(409).json({ error: "No host LAN address has been detected yet. Connect the host to Wi-Fi or Ethernet and wait for detection." });
