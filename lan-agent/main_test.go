@@ -32,3 +32,29 @@ func TestVirtualInterfaceName(t *testing.T) {
 		if got != want { t.Errorf("virtualInterfaceName.MatchString(%q) = %v, want %v", name, got, want) }
 	}
 }
+
+func TestSelectLANIPv4PrefersCurrentRouteOverOldSubnet(t *testing.T) {
+	candidates := []addressCandidate{
+		{ip: net.ParseIP("192.168.1.4").To4(), name: "Wi-Fi", isRoute: false},
+		{ip: net.ParseIP("192.168.1.9").To4(), name: "Wi-Fi", isRoute: true},
+	}
+	if got := selectLANIPv4(candidates); got != "192.168.1.9" {
+		t.Fatalf("selectLANIPv4() = %q, want current route address 192.168.1.9", got)
+	}
+}
+
+func TestSelectLANIPv4PrefersRouteEvenWhenSubnetPriorityDiffers(t *testing.T) {
+	candidates := []addressCandidate{
+		{ip: net.ParseIP("192.168.1.4").To4(), name: "Wi-Fi", isRoute: false},
+		{ip: net.ParseIP("10.20.0.9").To4(), name: "Ethernet", isRoute: true},
+	}
+	if got := selectLANIPv4(candidates); got != "10.20.0.9" {
+		t.Fatalf("selectLANIPv4() = %q, want route-selected address 10.20.0.9", got)
+	}
+}
+
+func TestSelectLANIPv4NoCandidates(t *testing.T) {
+	if got := selectLANIPv4(nil); got != "" {
+		t.Fatalf("selectLANIPv4(nil) = %q, want empty string", got)
+	}
+}
