@@ -130,6 +130,7 @@ function statusPayload() {
       return {
         publicAddress,
         suggestedAddresses,
+        helperConnected: dockerized && helperFresh,
         requiresHostHelper: dockerized && !publicAddress,
       };
     })(),
