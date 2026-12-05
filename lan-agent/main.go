@@ -136,8 +136,8 @@ func main() {
 	interval := flag.Duration("interval", 2*time.Second, "how often to refresh the host LAN address and helper heartbeat")
 	once := flag.Bool("once", false, "detect and publish the address once, then exit")
 	flag.Parse()
-	if *interval < time.Second {
-		log.Fatal("--interval must be at least 1s")
+	if *interval < time.Second || *interval > 5*time.Second {
+		log.Fatal("--interval must be between 1s and 5s so the controller heartbeat does not expire")
 	}
 
 	client := &http.Client{Timeout: 4 * time.Second}
