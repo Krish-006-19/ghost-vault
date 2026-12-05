@@ -95,10 +95,12 @@ function render(data) {
       ? "Host LAN address detected by the companion helper."
       : `Detected host LAN address: ${suggested}`)
     : network.requiresHostHelper
-      ? "Host helper not connected. Run the one-time setup command below."
+      ? (network.helperConnected
+        ? "Host helper is connected, but no active private LAN IPv4 address is available. Check Wi-Fi/Ethernet."
+        : "Host helper has not checked in recently. Start or restart it to detect the current router address.")
       : "No private LAN IPv4 address detected. Connect this computer to Wi-Fi or Ethernet.";
-  $("lan-helper-setup").hidden = !(network.requiresHostHelper && !suggested);
-  if (network.requiresHostHelper && !suggested) configureLanHelperInstructions();
+  $("lan-helper-setup").hidden = !(network.requiresHostHelper && !network.helperConnected);
+  if (network.requiresHostHelper && !network.helperConnected) configureLanHelperInstructions();
 
   $("saved-badge").textContent = data.storage.initialized ? "Existing vault data found" : "Ready for first use";
   $("action-note").textContent = running
