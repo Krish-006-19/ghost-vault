@@ -82,23 +82,35 @@ func discoverLANIPv4() (string, error) {
 			})
 		}
 	}
-	if len(candidates) == 0 {
-		return "", fmt.Errorf("no private IPv4 address found on an active non-virtual network interface")
+	if selected := selectLANIPv4(candidates); selected != "" {
+		return selected, nil
 	}
+	return "", fmt.Errorf("no private IPv4 address found on an active non-virtual network interface")
+}
 
+func selectLANIPv4(candidates []addressCandidate) string {
+	if len(candidates) == 0 {
+		return ""
+	}
 	priority := func(ip net.IP) int {
-		if ip[0] == 192 && ip[1] == 168 { return 0 }
-		if ip[0] == 10 { return 1 }
+		if ip[0] == 192 && ip[1] == 168 {
+			return 0
+		}
+		if ip[0] == 10 {
+			return 1
+		}
 		return 2
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
-		if candidates[i].isRoute != candidates[j].isRoute { return candidates[i].isRoute }
+		if candidates[i].isRoute != candidates[j].isRoute {
+			return candidates[i].isRoute
+		}
 		if priority(candidates[i].ip) != priority(candidates[j].ip) {
 			return priority(candidates[i].ip) < priority(candidates[j].ip)
 		}
 		return strings.ToLower(candidates[i].name) < strings.ToLower(candidates[j].name)
 	})
-	return candidates[0].ip.String(), nil
+	return candidates[0].ip.String()
 }
 
 func publishAddress(client *http.Client, controlURL, address string) error {
@@ -121,39 +133,44 @@ func publishAddress(client *http.Client, controlURL, address string) error {
 
 func main() {
 	controlURL := flag.String("control", defaultControlURL, "local Ghost Vault control-panel URL")
-	interval := flag.Duration("interval", 30*time.Second, "how often to re-check the host network address")
+	interval := flag.Duration("interval", 2*time.Second, "how often to refresh the host LAN address and helper heartbeat")
 	once := flag.Bool("once", false, "detect and publish the address once, then exit")
 	flag.Parse()
-	if *interval < 5*time.Second { log.Fatal("--interval must be at least 5s") }
+	if *interval < time.Second {
+		log.Fatal("--interval must be at least 1s")
+	}
 
 	client := &http.Client{Timeout: 4 * time.Second}
 	lastAddress := ""
 	hasPublished := false
-	log.Println("Ghost Vault LAN helper started. It updates the LAN address through localhost; it does not proxy Vault traffic or modify firewall rules.")
+	log.Printf("Ghost Vault LAN helper started. It checks the host network every %s and refreshes the controller heartbeat.", *interval)
 	for {
-		address, err := discoverLANIPv4()
-		if err != nil {
-			log.Printf("LAN address not available: %v", err)
-			if !hasPublished || lastAddress != "" {
-				if clearErr := publishAddress(client, *controlURL, ""); clearErr != nil {
-					log.Printf("could not clear stale LAN address: %v", clearErr)
-				} else {
-					lastAddress = ""
-					hasPublished = true
+		address, discoverErr := discoverLANIPv4()
+		if discoverErr != nil {
+			log.Printf("LAN address not available: %v", discoverErr)
+			address = ""
+		}
+
+		// Send a heartbeat on every pass, not only when the address changes.
+		// The controller expires the last address if these heartbeats stop.
+		if err := publishAddress(client, *controlURL, address); err != nil {
+			log.Printf("%v", err)
+		} else {
+			hasPublished = true
+			if address != lastAddress {
+				if address == "" {
 					log.Printf("Cleared host LAN address; no usable LAN interface is active.")
+				} else {
+					log.Printf("Host LAN address registered: %s", address)
 				}
-			}
-		} else if !hasPublished || address != lastAddress {
-			if err := publishAddress(client, *controlURL, address); err != nil {
-				log.Printf("%v", err)
-			} else {
 				lastAddress = address
-				hasPublished = true
-				log.Printf("Host LAN address registered: %s", address)
 			}
 		}
+
 		if *once {
-			if lastAddress == "" { os.Exit(1) }
+			if !hasPublished || lastAddress == "" {
+				os.Exit(1)
+			}
 			return
 		}
 		time.Sleep(*interval)
